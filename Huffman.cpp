@@ -129,6 +129,8 @@ void Huffman::compress(std::string input, std::string output) {
         while (std::getline(input_file, currLine)) {
             UpdateFreqTable(currLine);
             UpdateFreqTable("\n");
+
+            //lengthOfFile += currLine.length() + 1;
         }
         root = tableBuildHuffTree();
         encode(root, "");
@@ -145,26 +147,40 @@ void Huffman::compress(std::string input, std::string output) {
 
     // Calling getline() already means the cursor is at bottom, so we first call clear() and seekg()
     // This brings cursor up to beginning of text file again for the second cycle of reading
+    // This section is dedicated to finding the length of the binary encoding, as header needs to be setup first
+    input_file.clear();
+    input_file.seekg(0);
+    unsigned long lengthOfFile = 0;
+
+    while (std::getline(input_file, currLine)) {
+        std::string content;
+        for (int i = 0; i < currLine.length(); i++) {
+            content += table[currLine[i]]->code;
+        }
+        content += table['\n']->code;
+        lengthOfFile += content.length();
+    }
+
+    header = std::to_string(lengthOfFile) + '\x1F' + header;
+    file->setHeader(header);
+
+    // Reset cursor again
     // "content" string will be all the binary bits that will be inserted into the output file
     input_file.clear();
     input_file.seekg(0);
     std::string content = "";
+
     while (std::getline(input_file, currLine)) {
-        // For each character of our current line, the hash map lets us find the current character's code to be inserted into the output file
+        std::string content;
         for (int i = 0; i < currLine.length(); i++) {
-            // Searches in the hashtable the current character's letter, then add the code to the content
             content += table[currLine[i]]->code;
         }
-        // Adds newline character which is erased when doing getline()
         content += table['\n']->code;
+        lengthOfFile += content.length();
+        file->insert(content);
     }
 
-    // This adds the number of the contentLength at the front of our header with all the codes
-    // Sets the header first, and then insert all the binary bits into our output file
     // Closes the file to enable binary code makes it to text file
-    header = std::to_string(content.length()) + '\x1F' + header;
-    file->setHeader(header);
-    file->insert(content);
     file->close();
 }
 
